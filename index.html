@@ -37,6 +37,15 @@
       --link-hover-glow: rgba(255, 77, 116, .86);
     }
 
+    body.midnight {
+      color-scheme: dark;
+      --background: #111426;
+      --foreground: #c9caff;
+      --address: #77799f;
+      --link-glow: rgba(142, 135, 255, .46);
+      --link-hover-glow: rgba(177, 166, 255, .68);
+    }
+
     * { box-sizing: border-box; }
     html, body { min-width: 320px; min-height: 100%; margin: 0; }
     body { background: var(--background); color: var(--foreground); transition: background-color 200ms ease, color 200ms ease; }
@@ -86,7 +95,6 @@
       font-variant-ligatures: none;
     }
     .address { color: var(--address); }
-    .byte { display: inline-block; }
     a {
       color: inherit;
       font-weight: 650;
@@ -135,28 +143,73 @@
     const themes = [
       { className: '', label: 'warm light', symbol: '◑' },
       { className: 'dark', label: 'dark', symbol: '◐' },
-      { className: 'color', label: 'color', symbol: '◒' }
+      { className: 'color', label: 'color', symbol: '◒' },
+      { className: 'midnight', label: 'midnight blue', symbol: '◓' }
     ];
     let themeIndex = 0;
-    let shuffleTimers = [];
-    const linkedBytes = new Map([
-      [22, { href: 'https://rateyourmusic.com/~taintedmind/', label: 'RateYourMusic' }],
-      [69, { href: 'https://letterboxd.com/de2s/', label: 'Letterboxd' }],
-      [122, { href: 'https://anilist.co/user/izuppako/', label: 'AniList' }],
-      [169, { href: 'https://www.last.fm/user/bloodymargielas', label: 'Last.fm' }],
-      [220, { href: 'https://soundcloud.com/izuppako', label: 'Soundcloud' }],
-      [265, { href: 'https://www.serializd.com/user/gurugurumawaru', label: 'Serializd' }]
-    ]);
+    let currentByteColumns = [];
+    let shuffleTimer = null;
+    const linkedProfiles = [
+      { href: 'https://rateyourmusic.com/~taintedmind/', label: 'RateYourMusic' },
+      { href: 'https://letterboxd.com/de2s/', label: 'Letterboxd' },
+      { href: 'https://anilist.co/user/izuppako/', label: 'AniList' },
+      { href: 'https://www.last.fm/user/bloodymargielas', label: 'Last.fm' },
+      { href: 'https://soundcloud.com/izuppako', label: 'Soundcloud' },
+      { href: 'https://www.serializd.com/user/gurugurumawaru', label: 'Serializd' }
+    ];
+
+    function playShuffleEffect() {
+      if (shuffleTimer !== null) window.clearInterval(shuffleTimer);
+      currentByteColumns.forEach((column) => {
+        column.forEach((byte) => { byte.textContent = byte.dataset.value; });
+      });
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        shuffleTimer = null;
+        return;
+      }
+
+      const columnDelay = 80;
+      const columnDuration = 1100;
+      const totalDuration = columnDuration + columnDelay * (currentByteColumns.length - 1);
+      const startedAt = performance.now();
+      const settledColumns = new Set();
+      shuffleTimer = window.setInterval(() => {
+        const elapsed = performance.now() - startedAt;
+        currentByteColumns.forEach((column, columnIndex) => {
+          const columnElapsed = elapsed - columnIndex * columnDelay;
+          if (columnElapsed < 0) return;
+          if (columnElapsed >= columnDuration) {
+            if (!settledColumns.has(columnIndex)) {
+              column.forEach((byte) => { byte.textContent = byte.dataset.value; });
+              settledColumns.add(columnIndex);
+            }
+            return;
+          }
+          column.forEach((byte) => {
+            byte.textContent = Math.floor(Math.random() * 256).toString(16).toUpperCase().padStart(2, '0');
+          });
+        });
+        if (elapsed >= totalDuration) {
+          window.clearInterval(shuffleTimer);
+          shuffleTimer = null;
+        }
+      }, 55);
+    }
 
     function regenerateDump() {
-      shuffleTimers.forEach((timer) => window.clearTimeout(timer));
-      shuffleTimers = [];
       const bytes = new Uint8Array(18 * 16);
       if (globalThis.crypto?.getRandomValues) {
         crypto.getRandomValues(bytes);
       } else {
         bytes.forEach((_, index) => { bytes[index] = Math.floor(Math.random() * 256); });
       }
+
+      const positions = Array.from({ length: bytes.length }, (_, index) => index);
+      for (let index = 0; index < linkedProfiles.length; index += 1) {
+        const swapIndex = index + Math.floor(Math.random() * (positions.length - index));
+        [positions[index], positions[swapIndex]] = [positions[swapIndex], positions[index]];
+      }
+      const linkedBytes = new Map(linkedProfiles.map((profile, index) => [positions[index], profile]));
 
       const output = document.createDocumentFragment();
       const byteColumns = Array.from({ length: 16 }, () => []);
@@ -171,7 +224,6 @@
           const index = row * 16 + column;
           const value = bytes[index].toString(16).toUpperCase().padStart(2, '0');
           const byte = document.createElement('span');
-          byte.className = 'byte';
           byte.dataset.value = value;
           byte.textContent = value;
           byteColumns[column].push(byte);
@@ -192,41 +244,20 @@
         if (row < 17) output.append(document.createTextNode('\n'));
       }
       dump.replaceChildren(output);
-
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      byteColumns.forEach((column, columnIndex) => {
-        let frame = 0;
-        const shuffleColumn = () => {
-          if (frame < 3) {
-            column.forEach((byte) => {
-              byte.textContent = Math.floor(Math.random() * 256).toString(16).toUpperCase().padStart(2, '0');
-            });
-            frame += 1;
-            shuffleTimers.push(window.setTimeout(shuffleColumn, 26));
-          } else {
-            column.forEach((byte) => { byte.textContent = byte.dataset.value; });
-          }
-        };
-        shuffleTimers.push(window.setTimeout(shuffleColumn, columnIndex * 14));
-      });
+      currentByteColumns = byteColumns;
+      playShuffleEffect();
     }
 
     regenerateDump();
-    window.setInterval(regenerateDump, 60_000);
-
-    dump.addEventListener('pointerenter', (event) => {
-      if (event.pointerType === 'touch') return;
-      const hovered = document.elementFromPoint(event.clientX, event.clientY);
-      if (!hovered?.closest('a')) regenerateDump();
-    });
 
     themeToggle.addEventListener('click', () => {
       themeIndex = (themeIndex + 1) % themes.length;
       const theme = themes[themeIndex];
-      document.body.classList.remove('dark', 'color');
+      document.body.classList.remove('dark', 'color', 'midnight');
       if (theme.className) document.body.classList.add(theme.className);
       themeToggle.firstElementChild.textContent = theme.symbol;
       themeToggle.setAttribute('aria-label', `Page theme: ${theme.label}. Change theme`);
+      playShuffleEffect();
     });
   </script>
 </body>
