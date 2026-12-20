@@ -39,11 +39,11 @@
 
     body.midnight {
       color-scheme: dark;
-      --background: #111426;
-      --foreground: #c9caff;
-      --address: #77799f;
-      --link-glow: rgba(142, 135, 255, .46);
-      --link-hover-glow: rgba(177, 166, 255, .68);
+      --background: #0e1831;
+      --foreground: #c5d2ff;
+      --address: #758bc4;
+      --link-glow: rgba(87, 120, 255, .52);
+      --link-hover-glow: rgba(122, 151, 255, .72);
     }
 
     * { box-sizing: border-box; }
@@ -168,32 +168,39 @@
         return;
       }
 
-      const columnDelay = 80;
-      const columnDuration = 1100;
-      const totalDuration = columnDuration + columnDelay * (currentByteColumns.length - 1);
       const startedAt = performance.now();
-      const settledColumns = new Set();
+      const cells = currentByteColumns.flatMap((column, columnIndex) => column.map((byte, rowIndex) => {
+        const startAt = columnIndex * 68 + rowIndex * 4 + Math.random() * 40;
+        const duration = 950 + rowIndex * 5 + Math.random() * 150;
+        return {
+          byte,
+          startAt,
+          settleAt: startAt + duration,
+          nextChangeAt: startAt,
+          settled: false
+        };
+      }));
+      let settledCount = 0;
       shuffleTimer = window.setInterval(() => {
         const elapsed = performance.now() - startedAt;
-        currentByteColumns.forEach((column, columnIndex) => {
-          const columnElapsed = elapsed - columnIndex * columnDelay;
-          if (columnElapsed < 0) return;
-          if (columnElapsed >= columnDuration) {
-            if (!settledColumns.has(columnIndex)) {
-              column.forEach((byte) => { byte.textContent = byte.dataset.value; });
-              settledColumns.add(columnIndex);
-            }
+        cells.forEach((cell) => {
+          if (cell.settled || elapsed < cell.startAt) return;
+          if (elapsed >= cell.settleAt) {
+            cell.byte.textContent = cell.byte.dataset.value;
+            cell.settled = true;
+            settledCount += 1;
             return;
           }
-          column.forEach((byte) => {
-            byte.textContent = Math.floor(Math.random() * 256).toString(16).toUpperCase().padStart(2, '0');
-          });
+          if (elapsed < cell.nextChangeAt) return;
+          cell.byte.textContent = Math.floor(Math.random() * 256).toString(16).toUpperCase().padStart(2, '0');
+          const progress = (elapsed - cell.startAt) / (cell.settleAt - cell.startAt);
+          cell.nextChangeAt = elapsed + 26 + 170 * progress * progress + Math.random() * 34;
         });
-        if (elapsed >= totalDuration) {
+        if (settledCount === cells.length) {
           window.clearInterval(shuffleTimer);
           shuffleTimer = null;
         }
-      }, 55);
+      }, 30);
     }
 
     function regenerateDump() {
