@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f0eee7">
+  <meta name="theme-color" content="#080909">
   <meta name="description" content="">
   <title>0000</title>
   <style>
@@ -113,8 +113,8 @@
     }
   </style>
 </head>
-<body>
-  <button class="theme-toggle" id="themeToggle" type="button" aria-label="Page theme: warm light. Change theme"><span aria-hidden="true">◑</span></button>
+<body class="dark">
+  <button class="theme-toggle" id="themeToggle" type="button" aria-label="Page theme: dark. Change theme"><span aria-hidden="true">◐</span></button>
   <main>
     <div class="dump-wrap">
       <pre id="dump" aria-label="Hex dump"><span class="address">00000000</span>  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00
@@ -146,7 +146,7 @@
       { className: 'color', label: 'color', symbol: '◒' },
       { className: 'midnight', label: 'midnight blue', symbol: '◓' }
     ];
-    let themeIndex = 0;
+    let themeIndex = 1;
     let currentByteColumns = [];
     let shuffleTimer = null;
     const linkedProfiles = [
